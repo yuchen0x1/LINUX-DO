@@ -6,14 +6,14 @@ final _digest = List<String>.filled(64, 'a').join();
 Map<String, dynamic> release({String abi = 'arm64-v8a'}) {
   const tag = 'v1.2.0';
   final name = 'linux_do_android_release_1.2.0_$abi.apk';
-  return {
+  return <String, dynamic>{
     'tag_name': tag,
     'draft': false,
     'prerelease': false,
     'body': 'Release notes',
     'published_at': '2026-11-26T00:00:00Z',
-    'assets': [
-      {
+    'assets': <Map<String, dynamic>>[
+      <String, dynamic>{
         'name': name,
         'browser_download_url':
             'https://github.com/yuchen0x1/LINUX-DO/releases/download/'
