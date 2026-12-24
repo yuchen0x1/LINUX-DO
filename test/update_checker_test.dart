@@ -164,7 +164,7 @@ void main() {
     });
 
     test('缺少摘要或下载地址标签不匹配时拒绝更新', () {
-      for (final changes in [
+      for (final Map<String, Object?> changes in <Map<String, Object?>>[
         {'digest': null},
         {'digest': 'sha256:invalid'},
         {'size': 0},
