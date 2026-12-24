@@ -27,7 +27,7 @@ PROJECTS = [
     ('discourse/message_bus', 'protocol', '通知游标、长轮询生命周期'),
     ('discourse/discourse-chat-integration', 'protocol', '聊天通知的权限边界'),
     ('discourse/discourse-reactions', 'protocol', '表态接口兼容性'),
-    ('discourse/discourse-docker', 'deployment', '服务端运维与客户端职责区别'),
+    ('discourse/discourse_docker', 'deployment', '服务端运维与客户端职责区别'),
     ('flarum/framework', 'adjacent', '扩展式论坛模块边界'),
     ('NodeBB/NodeBB', 'adjacent', '实时论坛、响应式导航'),
     ('LemmyNet/lemmy', 'adjacent', '社区 API 和服务端权限'),
