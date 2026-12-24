@@ -175,7 +175,10 @@ void main() {
         },
       ]) {
         final data = release();
-        (data['assets'] as List).single.addAll(changes);
+        final assets = data['assets'] as List;
+        final asset = Map<String, dynamic>.from(assets.single as Map);
+        asset.addAll(changes);
+        assets[0] = asset;
         expect(
           UpdateChecker.parseRelease(
             data,
