@@ -43,7 +43,11 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: 格式检查
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: |
+          dart format --output=none --set-exit-if-changed lib test || {
+            dart format --output=show test/user_api_key_auth_service_test.dart
+            exit 1
+          }
 
       - name: 静态分析
         # 现存历史问题以 info 为主，先只对 warning/error 失败；

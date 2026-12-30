@@ -76,9 +76,7 @@ class LoginController extends BaseController {
     try {
       isLoading.value = true;
       // 生成 RSA 密钥对并构建授权链接
-      UserApiKeyAuthService().generateRsaKeyPair();
-      final publicKeyPem =
-          StorageManager.getString('discourse_user_public_key') ?? '';
+      final publicKeyPem = await UserApiKeyAuthService().generateRsaKeyPair();
       final authUrl = UserApiKeyAuthService().buildAuthUrl(
         baseUrl: HttpConfig.baseUrl,
         applicationName: 'Linux DO Android',
