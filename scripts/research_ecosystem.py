@@ -135,7 +135,9 @@ def main():
                                      method='GitHub API; latest 100 commits, 8 issues, 3 releases; one source file per repository',
                                      projects=data), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'Researched {len(data)} repositories; {sum("error" in p for p in data)} unavailable. Evidence: {target}')
-    return 1 if any('error' in p for p in data) else 0
+    unavailable = sum('error' in p for p in data)
+    if unavailable:/n        print(f'WARNING: {unavailable} repositories unavailable this run; keeping partial evidence instead of failing the workflow.')
+    return 0
 
 
 if __name__ == '__main__':
