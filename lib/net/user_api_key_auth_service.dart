@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 
 import '../utils/log.dart';
@@ -11,7 +12,14 @@ class UserApiKeyAuthService {
   static final UserApiKeyAuthService _instance =
       UserApiKeyAuthService._internal();
   factory UserApiKeyAuthService() => _instance;
-  UserApiKeyAuthService._internal();
+  UserApiKeyAuthService._internal() : _writeSecureValue = SecureStore.set;
+
+  @visibleForTesting
+  UserApiKeyAuthService.forTesting({
+    required Future<void> Function(String key, String value) writeSecureValue,
+  }) : _writeSecureValue = writeSecureValue;
+
+  final Future<void> Function(String key, String value) _writeSecureValue;
 
   static const String keyUserApiKey = 'discourse_user_api_key';
   static const String keyUserPublicKey = 'discourse_user_public_key';
@@ -42,8 +50,8 @@ class UserApiKeyAuthService {
     await SecureStore.remove(keyUserPrivateKey);
   }
 
-  /// 生成 RSA 密钥对
-  AsymmetricKeyPair<RSAPublicKey, RSAPrivateKey> generateRsaKeyPair() {
+  /// 生成并持久化 RSA 密钥对，返回供 Discourse 授权使用的 PEM 公钥。
+  Future<String> generateRsaKeyPair() async {
     final secureRandom = FortunaRandom();
     final random = Random.secure();
     final seeds = List<int>.generate(32, (_) => random.nextInt(256));
@@ -63,18 +71,17 @@ class UserApiKeyAuthService {
 
     // 格式化为标准 PEM 公钥
     final pem = _encodePublicKeyToPem(myPublic);
-    SecureStore.set(keyUserPublicKey, pem);
-
     // 保存私钥参数 (n, d)
-    SecureStore.set(
+    await _writeSecureValue(
       keyUserPrivateKey,
       json.encode({
         'modulus': myPrivate.modulus.toString(),
         'privateExponent': myPrivate.privateExponent.toString(),
       }),
     );
+    await _writeSecureValue(keyUserPublicKey, pem);
 
-    return AsymmetricKeyPair(myPublic, myPrivate);
+    return pem;
   }
 
   /// 生成跳转 Discourse 的 User API Key 授权链接
@@ -85,7 +92,7 @@ class UserApiKeyAuthService {
     required String publicKeyPem,
   }) {
     const scopes = 'read,write,notifications,message_bus';
-    final nonce = Random().nextInt(1000000).toString();
+    final nonce = Random.secure().nextInt(1000000).toString();
     final uri = Uri.parse('$baseUrl/user-api-key/new').replace(
       queryParameters: {
         'application_name': applicationName,
@@ -132,8 +139,8 @@ class UserApiKeyAuthService {
     final exponentBytes = _encodeBigInt(exponent);
 
     final rsaSeq = _encodeSequence([
-      Uint8List.fromList([0x02, modulusBytes.length, ...modulusBytes]),
-      Uint8List.fromList([0x02, exponentBytes.length, ...exponentBytes]),
+      _encodeTlv(0x02, modulusBytes),
+      _encodeTlv(0x02, exponentBytes),
     ]);
 
     final rsaOid = Uint8List.fromList([
@@ -154,16 +161,15 @@ class UserApiKeyAuthService {
       0x00,
     ]);
 
-    final bitString = Uint8List.fromList([
-      0x03,
-      rsaSeq.length + 1,
-      0x00,
-      ...rsaSeq,
-    ]);
+    final bitString = _encodeTlv(0x03, Uint8List.fromList([0x00, ...rsaSeq]));
     final outerSeq = _encodeSequence([rsaOid, bitString]);
 
     final base64Key = base64.encode(outerSeq);
-    return '-----BEGIN PUBLIC KEY-----\n$base64Key\n-----END PUBLIC KEY-----';
+    final lines = [
+      for (var i = 0; i < base64Key.length; i += 64)
+        base64Key.substring(i, min(i + 64, base64Key.length)),
+    ];
+    return '-----BEGIN PUBLIC KEY-----\n${lines.join('\n')}\n-----END PUBLIC KEY-----';
   }
 
   Uint8List _encodeSequence(List<Uint8List> elements) {
@@ -171,7 +177,24 @@ class UserApiKeyAuthService {
     for (var elem in elements) {
       body.addAll(elem);
     }
-    return Uint8List.fromList([0x30, body.length, ...body]);
+    return _encodeTlv(0x30, Uint8List.fromList(body));
+  }
+
+  Uint8List _encodeTlv(int tag, Uint8List value) {
+    final length = _encodeLength(value.length);
+    return Uint8List.fromList([tag, ...length, ...value]);
+  }
+
+  Uint8List _encodeLength(int length) {
+    if (length < 0x80) return Uint8List.fromList([length]);
+
+    final bytes = <int>[];
+    var remaining = length;
+    while (remaining > 0) {
+      bytes.insert(0, remaining & 0xff);
+      remaining >>= 8;
+    }
+    return Uint8List.fromList([0x80 | bytes.length, ...bytes]);
   }
 
   List<int> _encodeBigInt(BigInt number) {
